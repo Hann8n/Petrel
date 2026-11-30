@@ -269,7 +269,7 @@ class LexiconSourceInjectionTests(unittest.TestCase):
         self.assertIn('// "multi\n// line\n// tag" -> payload type `Bytes` is', sub_rendered)
 
     def test_blob_upload_procedure_fails_closed_template_contract(self):
-        """Blob upload procedure must render guard ImageMetadataStripper.stripMetadata with fail-closed throw and preserve opt-out."""
+        """Blob upload procedure must strip metadata losslessly, fail closed, preserve opt-out and never re-encode."""
         upload_lexicon = {
             "lexicon": 1,
             "id": "com.atproto.repo.uploadBlob",
@@ -292,9 +292,11 @@ class LexiconSourceInjectionTests(unittest.TestCase):
         swift_code = SwiftCodeGenerator(upload_lexicon, self.cycle_detector).convert()
         self.assertIn("stripMetadata: Bool = true", swift_code)
         self.assertIn("if stripMetadata {", swift_code)
-        self.assertIn("guard let strippedData = ImageMetadataStripper.stripMetadata(from: dataToUpload) else {", swift_code)
+        self.assertIn("dataToUpload = try ImageMetadataStripper.stripMetadata(from: data, mimeType: mimeType)", swift_code)
         self.assertIn("throw NetworkError.metadataStrippingFailed", swift_code)
-        self.assertIn("dataToUpload = strippedData", swift_code)
+        # Stripping is lossless; the upload never re-encodes the image.
+        self.assertNotIn("compressImage", swift_code)
+        self.assertNotIn("jpegData", swift_code)
 
     def test_string_literal_escaping_in_all_templates_and_contexts(self):
         """String-literal contexts (encodings, knownValues, union refs, @SerialName) must escape quotes, backslashes, and interpolation."""

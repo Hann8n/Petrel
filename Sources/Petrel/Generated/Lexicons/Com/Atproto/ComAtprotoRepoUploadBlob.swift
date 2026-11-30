@@ -141,13 +141,13 @@ extension ATProtoClient.Com.Atproto.Repo {
         
         var dataToUpload = data
         if stripMetadata {
-            guard let strippedData = ImageMetadataStripper.stripMetadata(from: dataToUpload) else {
+            // Removes EXIF, GPS, XMP and comments without re-encoding pixels; a
+            // body whose mimeType is not image/* is sent as given. Fail closed.
+            do {
+                dataToUpload = try ImageMetadataStripper.stripMetadata(from: data, mimeType: mimeType)
+            } catch {
                 throw NetworkError.metadataStrippingFailed
             }
-            dataToUpload = strippedData
-        }
-        if mimeType.starts(with: "image/"), let compressedData = compressImage(dataToUpload) {
-            dataToUpload = compressedData
         }
         var headers: [String: String] = [
             "Content-Type": mimeType,
@@ -212,38 +212,6 @@ extension ATProtoClient.Com.Atproto.Repo {
         
     }
     
-    /// Compresses an image while maintaining reasonable quality
-    /// - Parameters:
-    ///   - imageData: The original image data
-    ///   - maxSizeInBytes: The maximum target size in bytes (default: 1MB)
-    /// - Returns: Compressed image data, or nil if compression failed
-    private func compressImage(_ imageData: Data, maxSizeInBytes: Int = 1000000) -> Data? {
-        #if canImport(UIKit)
-        guard let image = UIImage(data: imageData) else { return nil }
-        var compression: CGFloat = 1.0
-        var compressedData = image.jpegData(compressionQuality: compression)
-        while (compressedData?.count ?? 0) > maxSizeInBytes && compression > 0.1 {
-            compression -= 0.1
-            compressedData = image.jpegData(compressionQuality: compression)
-        }
-        return compressedData
-        #elseif canImport(AppKit)
-        guard let image = NSImage(data: imageData) else { return nil }
-        var compression: CGFloat = 1.0
-        var compressedData: Data?
-        repeat {
-            if let tiffRepresentation = image.tiffRepresentation,
-               let bitmapImage = NSBitmapImageRep(data: tiffRepresentation) {
-                compressedData = bitmapImage.representation(using: .jpeg, properties: [.compressionFactor: compression])
-            }
-            compression -= 0.1
-        } while (compressedData?.count ?? 0) > maxSizeInBytes && compression > 0.1
-        return compressedData
-        #else
-        LogManager.logError("Image compression not supported on this platform")
-        return nil
-        #endif
-    }
     
 }
                            
