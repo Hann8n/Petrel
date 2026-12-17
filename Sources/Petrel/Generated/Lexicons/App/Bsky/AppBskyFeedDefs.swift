@@ -23,13 +23,14 @@ public struct PostView: ATProtocolCodable, ATProtocolValue {
             public let likeCount: Int?
             public let quoteCount: Int?
             public let indexedAt: ATProtocolDate
+            public let editedAt: ATProtocolDate?
             public let viewer: ViewerState?
             public let labels: [ComAtprotoLabelDefs.Label]?
             public let threadgate: ThreadgateView?
             public let debug: ATProtocolValueContainer?
 
         public init(
-            uri: ATProtocolURI, cid: CID, author: AppBskyActorDefs.ProfileViewBasic, record: ATProtocolValueContainer, embed: PostViewEmbedUnion? = nil, bookmarkCount: Int? = nil, replyCount: Int? = nil, repostCount: Int? = nil, likeCount: Int? = nil, quoteCount: Int? = nil, indexedAt: ATProtocolDate, viewer: ViewerState? = nil, labels: [ComAtprotoLabelDefs.Label]? = nil, threadgate: ThreadgateView? = nil, debug: ATProtocolValueContainer? = nil
+            uri: ATProtocolURI, cid: CID, author: AppBskyActorDefs.ProfileViewBasic, record: ATProtocolValueContainer, embed: PostViewEmbedUnion? = nil, bookmarkCount: Int? = nil, replyCount: Int? = nil, repostCount: Int? = nil, likeCount: Int? = nil, quoteCount: Int? = nil, indexedAt: ATProtocolDate, editedAt: ATProtocolDate? = nil, viewer: ViewerState? = nil, labels: [ComAtprotoLabelDefs.Label]? = nil, threadgate: ThreadgateView? = nil, debug: ATProtocolValueContainer? = nil
         ) {
             self.uri = uri
             self.cid = cid
@@ -42,6 +43,7 @@ public struct PostView: ATProtocolCodable, ATProtocolValue {
             self.likeCount = likeCount
             self.quoteCount = quoteCount
             self.indexedAt = indexedAt
+            self.editedAt = editedAt
             self.viewer = viewer
             self.labels = labels
             self.threadgate = threadgate
@@ -129,6 +131,14 @@ public struct PostView: ATProtocolCodable, ATProtocolValue {
                 throw error
             }
             do {
+                self.editedAt = try container.decodeIfPresent(ATProtocolDate.self, forKey: .editedAt)
+            } catch {
+                // Forward compatibility: a malformed or unknown-shaped optional field
+                // must not fail the whole response.
+                LogManager.logWarning("Decoding error for optional property 'editedAt' — degrading to nil: \(error)")
+                self.editedAt = nil
+            }
+            do {
                 self.viewer = try container.decodeIfPresent(ViewerState.self, forKey: .viewer)
             } catch {
                 // Forward compatibility: a malformed or unknown-shaped optional field
@@ -176,6 +186,7 @@ public struct PostView: ATProtocolCodable, ATProtocolValue {
             try container.encodeIfPresent(likeCount, forKey: .likeCount)
             try container.encodeIfPresent(quoteCount, forKey: .quoteCount)
             try container.encode(indexedAt, forKey: .indexedAt)
+            try container.encodeIfPresent(editedAt, forKey: .editedAt)
             try container.encodeIfPresent(viewer, forKey: .viewer)
             try container.encodeIfPresent(labels, forKey: .labels)
             try container.encodeIfPresent(threadgate, forKey: .threadgate)
@@ -218,6 +229,11 @@ public struct PostView: ATProtocolCodable, ATProtocolValue {
                 hasher.combine(nil as Int?)
             }
             hasher.combine(indexedAt)
+            if let value = editedAt {
+                hasher.combine(value)
+            } else {
+                hasher.combine(nil as Int?)
+            }
             if let value = viewer {
                 hasher.combine(value)
             } else {
@@ -273,6 +289,9 @@ public struct PostView: ATProtocolCodable, ATProtocolValue {
                 return false
             }
             if indexedAt != other.indexedAt {
+                return false
+            }
+            if editedAt != other.editedAt {
                 return false
             }
             if viewer != other.viewer {
@@ -331,6 +350,10 @@ public struct PostView: ATProtocolCodable, ATProtocolValue {
             }
             let indexedAtValue = try indexedAt.toCBORValue()
             map = map.adding(key: "indexedAt", value: indexedAtValue)
+            if let value = editedAt {
+                let editedAtValue = try value.toCBORValue()
+                map = map.adding(key: "editedAt", value: editedAtValue)
+            }
             if let value = viewer {
                 let viewerValue = try value.toCBORValue()
                 map = map.adding(key: "viewer", value: viewerValue)
@@ -363,6 +386,7 @@ public struct PostView: ATProtocolCodable, ATProtocolValue {
             case likeCount
             case quoteCount
             case indexedAt
+            case editedAt
             case viewer
             case labels
             case threadgate
